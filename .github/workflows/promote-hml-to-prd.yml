@@ -1,0 +1,44 @@
+name: Promote hml to prd
+
+on:
+  push:
+    branches:
+      - hml
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  open-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Bootstrap version labels
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for label in patch minor major; do
+            gh label create "$label" --color "#0075ca" \
+              --description "Semver bump: $label" 2>/dev/null || true
+          done
+
+      - name: Create PR to main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          EXISTING=$(gh pr list --head hml --base main --state open --json number --jq 'length')
+          if [ "$EXISTING" -eq 0 ]; then
+            gh pr create \
+              --head hml \
+              --base main \
+              --title "chore: promote hml to prd" \
+              --body "Automated PR: promoting \`hml\` to \`main\` (prd).
+
+Default bump: \`patch\`. Change the label to \`minor\` or \`major\` before merging if needed." \
+              --label patch
+          else
+            echo "PR already exists for hml → main, skipping."
+          fi
