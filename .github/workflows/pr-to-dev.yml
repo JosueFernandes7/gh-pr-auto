@@ -29,11 +29,14 @@ jobs:
           PR_DESCRIPTION_PROMPT: ${{ secrets.PR_DESCRIPTION_PROMPT || 'Summarize the following commits for a pull request from %s:\n%s' }}
         run: |
           COMMITS=$(git log --oneline -30)
-          PROMPT=$(printf "$PR_DESCRIPTION_PROMPT" "$BRANCH" "$COMMITS")
-          PAYLOAD=$(jq -n --arg prompt "$PROMPT" '{
+          USER_MSG=$(printf "Branch: %s\n\nCommits:\n%s" "$BRANCH" "$COMMITS")
+          PAYLOAD=$(jq -n --arg system "$PR_DESCRIPTION_PROMPT" --arg user "$USER_MSG" '{
             "model": "mistral-small-latest",
-            "messages": [{"role": "user", "content": $prompt}],
-            "max_tokens": 200
+            "messages": [
+              {"role": "system", "content": $system},
+              {"role": "user", "content": $user}
+            ],
+            "max_tokens": 1500
           }')
 
           RESPONSE=$(curl -sf -X POST "https://api.mistral.ai/v1/chat/completions" \
