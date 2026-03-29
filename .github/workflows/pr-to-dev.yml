@@ -28,7 +28,8 @@ jobs:
           BRANCH: ${{ github.ref_name }}
           PR_DESCRIPTION_PROMPT: ${{ secrets.PR_DESCRIPTION_PROMPT || 'Summarize the following commits for a pull request from %s:\n%s' }}
         run: |
-          COMMITS=$(git log --oneline -30)
+          git fetch origin dev --depth=1 2>/dev/null || true
+          COMMITS=$(git log --oneline origin/dev..HEAD 2>/dev/null || git log --oneline -30)
           USER_MSG=$(printf "Branch: %s\n\nCommits:\n%s" "$BRANCH" "$COMMITS")
           PAYLOAD=$(jq -n --arg system "$PR_DESCRIPTION_PROMPT" --arg user "$USER_MSG" '{
             "model": "mistral-small-latest",
