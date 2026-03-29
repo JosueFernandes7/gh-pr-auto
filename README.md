@@ -1,1 +1,1 @@
-# gurus-agents
+# auto-pr
