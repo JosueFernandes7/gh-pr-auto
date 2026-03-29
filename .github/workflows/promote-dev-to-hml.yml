@@ -1,0 +1,33 @@
+name: Promote to hml
+run-name: "hml"
+on:
+  push:
+    branches:
+      - dev
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  open-pr:
+    name: "Homologation"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create PR to hml
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          EXISTING=$(gh pr list --head dev --base hml --state open --json number --jq 'length')
+          if [ "$EXISTING" -eq 0 ]; then
+            gh pr create \
+              --head dev \
+              --base hml \
+              --title "[Hml] merge \`dev\` into \`hml\`." \
+              --body "Automated PR: promoting \`dev\` to \`hml\`."
+          else
+            echo "PR already exists for dev → hml, skipping."
+          fi
