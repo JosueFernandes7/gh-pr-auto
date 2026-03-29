@@ -26,7 +26,7 @@ jobs:
               --head dev \
               --base hml \
               --title "chore: promote dev to hml" \
-              --body "Automated PR: promoting \`dev\` to \`hml\`."
+              --body "[AUTOMATED PR] merging \`$BRANCH\` to \`hml\`."
           else
             echo "PR already exists for dev → hml, skipping."
           fi
