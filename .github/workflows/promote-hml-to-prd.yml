@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   open-pr:
+    name: "Production"
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -34,7 +35,7 @@ jobs:
             gh pr create \
               --head hml \
               --base main \
-              --title "chore: promote hml to prd" \
+              --title "[Prd] merge \`$BRANCH\` into \`prd\`." \
               --body "Automated PR: promoting hml to main (prd). Default bump: patch. Change label to minor or major before merging if needed." \
               --label patch
           else
