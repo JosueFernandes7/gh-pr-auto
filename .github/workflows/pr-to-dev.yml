@@ -18,11 +18,45 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 10
+
+      - name: Generate PR description
+        id: description
+        env:
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          COMMITS=$(git log --oneline -30)
+          PAYLOAD=$(jq -n --arg branch "$BRANCH" --arg commits "$COMMITS" '{
+            "model": "mistral-small-latest",
+            "messages": [{
+              "role": "user",
+              "content": ("Generate a concise PR description (2-3 sentences) for a pull request merging branch \'" + $branch + "\' into dev. Recent commits:\n" + $commits + "\n\nReturn only the description text, no markdown headers.")
+            }],
+            "max_tokens": 200
+          }')
+
+          RESPONSE=$(curl -sf -X POST "https://api.mistral.ai/v1/chat/completions" \
+            -H "Authorization: Bearer $MISTRAL_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD") || true
+
+          BODY=$(echo "$RESPONSE" | jq -r '.choices[0].message.content // empty' 2>/dev/null) || true
+
+          if [ -z "$BODY" ]; then
+            BODY="Automated PR: promoting \`$BRANCH\` to \`dev\`."
+          fi
+
+          echo "body<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$BODY" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
 
       - name: Create PR to dev
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH: ${{ github.ref_name }}
+          PR_BODY: ${{ steps.description.outputs.body }}
         run: |
           EXISTING=$(gh pr list --head "$BRANCH" --base dev --state open --json number --jq 'length')
           if [ "$EXISTING" -eq 0 ]; then
@@ -30,7 +64,7 @@ jobs:
               --head "$BRANCH" \
               --base dev \
               --title "[Dev] \`$BRANCH\` into \`dev\`." \
-              --body "Automated PR: promoting \`$BRANCH\` to \`dev\`."
+              --body "$PR_BODY"
           else
             echo "PR already exists for $BRANCH → dev, skipping."
           fi
