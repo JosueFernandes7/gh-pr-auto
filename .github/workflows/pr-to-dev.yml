@@ -26,9 +26,10 @@ jobs:
         env:
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           BRANCH: ${{ github.ref_name }}
+          PR_DESCRIPTION_PROMPT: ${{ secrets.PR_DESCRIPTION_PROMPT || 'Summarize the following commits for a pull request from %s:\n%s' }}
         run: |
           COMMITS=$(git log --oneline -30)
-          PROMPT=$(printf "Generate a concise PR description (2-3 sentences) for a pull request merging branch '%s' into dev. Recent commits:\n%s\n\nReturn only the description text, no markdown headers." "$BRANCH" "$COMMITS")
+          PROMPT=$(printf "$PR_DESCRIPTION_PROMPT" "$BRANCH" "$COMMITS")
           PAYLOAD=$(jq -n --arg prompt "$PROMPT" '{
             "model": "mistral-small-latest",
             "messages": [{"role": "user", "content": $prompt}],
