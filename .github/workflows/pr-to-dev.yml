@@ -1,0 +1,73 @@
+name: Promote to dev
+run-name: "dev"
+on:
+  push:
+    branches-ignore:
+      - dev
+      - hml
+      - main
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  open-pr:
+    name: "Development"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 10
+
+      - name: Generate PR description
+        id: description
+        env:
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          BRANCH: ${{ github.ref_name }}
+          PR_DESCRIPTION_PROMPT: ${{ secrets.PR_DESCRIPTION_PROMPT || 'Summarize the following commits for a pull request from %s:\n%s' }}
+        run: |
+          git fetch origin dev --depth=1 2>/dev/null || true
+          COMMITS=$(git log --oneline origin/dev..HEAD 2>/dev/null || git log --oneline -30)
+          USER_MSG=$(printf "Branch: %s\n\nCommits:\n%s" "$BRANCH" "$COMMITS")
+          PAYLOAD=$(jq -n --arg system "$PR_DESCRIPTION_PROMPT" --arg user "$USER_MSG" '{
+            "model": "mistral-small-latest",
+            "messages": [
+              {"role": "system", "content": $system},
+              {"role": "user", "content": $user}
+            ],
+            "max_tokens": 1500
+          }')
+
+          RESPONSE=$(curl -sf -X POST "https://api.mistral.ai/v1/chat/completions" \
+            -H "Authorization: Bearer $MISTRAL_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD") || true
+
+          BODY=$(echo "$RESPONSE" | jq -r '.choices[0].message.content // empty' 2>/dev/null) || true
+
+          if [ -z "$BODY" ]; then
+            BODY="Automated PR: promoting \`$BRANCH\` to \`dev\`."
+          fi
+
+          echo "body<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$BODY" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+
+      - name: Create PR to dev
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.ref_name }}
+          PR_BODY: ${{ steps.description.outputs.body }}
+        run: |
+          EXISTING=$(gh pr list --head "$BRANCH" --base dev --state open --json number --jq 'length')
+          if [ "$EXISTING" -eq 0 ]; then
+            gh pr create \
+              --head "$BRANCH" \
+              --base dev \
+              --title "[Dev] \`$BRANCH\` into \`dev\`." \
+              --body "$PR_BODY"
+          else
+            echo "PR already exists for $BRANCH → dev, skipping."
+          fi
