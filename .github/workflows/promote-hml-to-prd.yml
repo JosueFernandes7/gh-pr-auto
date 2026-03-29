@@ -31,13 +31,12 @@ jobs:
         run: |
           EXISTING=$(gh pr list --head hml --base main --state open --json number --jq 'length')
           if [ "$EXISTING" -eq 0 ]; then
+            BODY=$(printf 'Automated PR: promoting `hml` to `main` (prd).\n\nDefault bump: `patch`. Change the label to `minor` or `major` before merging if needed.')
             gh pr create \
               --head hml \
               --base main \
               --title "chore: promote hml to prd" \
-              --body "Automated PR: promoting \`hml\` to \`main\` (prd).
-
-Default bump: \`patch\`. Change the label to \`minor\` or \`major\` before merging if needed." \
+              --body "$BODY" \
               --label patch
           else
             echo "PR already exists for hml → main, skipping."
