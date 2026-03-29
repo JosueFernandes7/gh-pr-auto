@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   open-pr:
+    name: "Automated PR: ${{ github.ref_name }} → hml"
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -25,7 +26,7 @@ jobs:
             gh pr create \
               --head dev \
               --base hml \
-              --title "chore: promote dev to hml" \
+              --title "[Development PR] merge \`$BRANCH\` into \`hml\`." \
               --body "Automated PR: promoting \`dev\` to \`hml\`."
           else
             echo "PR already exists for dev → hml, skipping."
